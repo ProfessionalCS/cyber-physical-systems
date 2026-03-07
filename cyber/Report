@@ -1,1 +1,14 @@
-We just implented a pid control that takes in the error of the current position and target position and the correct the pendulum based on that we moved the target.
+We set up the simulator and implemented a controller that uses all four sensing inputs: 
+pole angle, pole angular velocity, cart position, and cart velocity.
+In Task 1, we improved stability by extending the original angle-based behavior with derivative feedback so the system responds 
+when angular velocity is high, even near upright angle. We tuned gains to reduce oscillation, keep the pole upright for longer durations, 
+and keep the cart away from track limits. We tested multiple initial conditions and observed that including angular velocity and cart velocity
+terms significantly reduced overshoot and delayed or prevented failure compared to the baseline controller.
+
+For Task 2, we added position-tracking behavior so the controller can move the cart from an initial position of -2.0 to a
+target position of 2.0 while maintaining balance. For Task 3, we configured two pendulums on the same track: the first uses 
+the Task 2 controller to reach its goal, and the second follows the first pendulum using only the first
+pendulum’s position/velocity signals, while maintaining a safe spacing to avoid collision. 
+The submitted files include the controller source updates for each task and this report; to run the system, 
+compile the simulator using the provided build instructions and start the control/simulation components as described 
+in the repository README, then apply the task-specific configuration parameters for one-pendulum and two-pendulum scenarios.

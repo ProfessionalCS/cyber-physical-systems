@@ -1,0 +1,1 @@
+We just implented a pid control that takes in the error of the current position and target position and the correct the pendulum based on that we moved the target.

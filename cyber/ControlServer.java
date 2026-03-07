@@ -9,6 +9,7 @@ public class ControlServer {
 
     private static ServerSocket serverSocket;
     private static final int port = 25533;
+    
 
     /**
      * Main method that creates new socket and PoleServer instance and runs it.
@@ -17,7 +18,7 @@ public class ControlServer {
         try {
             serverSocket = new ServerSocket(port);
         } catch (IOException ioe) {
-            System.out.println("unable to set up port");
+            System.out.println("Unable to set up port:" + ioe);
             System.exit(1);
         }
         System.out.println("Waiting for connection");
@@ -34,7 +35,7 @@ public class ControlServer {
  */
 class PoleServer_handler implements Runnable {
     // Set the number of poles
-    private static final int NUM_POLES = 1;
+    private static final int NUM_POLES = 2;
 
     static ServerSocket providerSocket;
     Socket connection = null;
@@ -43,6 +44,16 @@ class PoleServer_handler implements Runnable {
     String message = "abc";
     static Socket clientSocket;
     Thread t;
+
+    private static final double Kp_angle = 5.0;    // Proportional gain for angle
+    private static final double Kd_angle = 2.0;    // Derivative gain for angle
+    private static final double Kp_pos = 1.0;       // Proportional gain for position
+    private static final double Kd_pos = 2.0;
+    private double[] integral_angle = new double[NUM_POLES]; // Integral term for angle
+    private double[] integral_pos = new double[NUM_POLES];   // Integral term for position
+    private static final double Ki_angle = 0.0;       // Integral gain for angle
+    private static final double Ki_pos = 0.0;         // Integral gain for position
+    public final double[] pole_target_pos = {2.0, -2.0}; // target position for the poles
 
     /**
      * Class Constructor
@@ -85,11 +96,11 @@ class PoleServer_handler implements Runnable {
                     }
                     continue;
                 }
-                
+
                 double[] data= (double[])(obj);
                 assert(data.length == NUM_POLES * 4);
                 double[] actions = new double[NUM_POLES];
- 
+
                 // Get sensor data of each pole and calculate the action to be
                 // applied to each inverted pendulum
                 // TODO: Current implementation assumes that each pole is
@@ -101,10 +112,10 @@ class PoleServer_handler implements Runnable {
                   angleDot = data[i*4+1];
                   pos = data[i*4+2];
                   posDot = data[i*4+3];
-                  
+
                   System.out.println("server < pole["+i+"]: "+angle+"  "
                       +angleDot+"  "+pos+"  "+posDot);
-                  actions[i] = calculate_action(angle, angleDot, pos, posDot);
+                  actions[i] = calculate_action(angle, angleDot, pos, posDot, i);
                 }
 
                 sendMessage_doubleArray(actions);
@@ -116,7 +127,7 @@ class PoleServer_handler implements Runnable {
 
         try {
             if (clientSocket != null) {
-                System.out.println("closing down connection ...");                
+                System.out.println("closing down connection ...");
                 out.writeObject("bye");
                 out.flush();
                 in.close();
@@ -152,54 +163,27 @@ class PoleServer_handler implements Runnable {
     // TODO: Current implementation assumes that each pole is controlled
     // independently. The interface needs to be changed if the control of one
     // pendulum needs sensing data from other pendulums.
-    double calculate_action(double angle, double angleDot, double pos, double posDot) {
-      double action = 0;
+    double calculate_action(double angle, double angleDot, double pos, double posDot, int pole_index){ {
+
        // if (angle > 0 && angleDiff < 0) {
-       if (angle > 0) {
-           if (angle > 65 * 0.01745) {
-               action = 10;
-           } else if (angle > 60 * 0.01745) {
-               action = 8;
-           } else if (angle > 50 * 0.01745) {
-               action = 7.5;
-           } else if (angle > 30 * 0.01745) {
-               action = 4;
-           } else if (angle > 20 * 0.01745) {
-               action = 2;
-           } else if (angle > 10 * 0.01745) {
-               action = 0.5;
-           } else if(angle >5*0.01745){
-               action = 0.2;
-           } else if(angle >2*0.01745){
-               action = 0.1;
-           } else {
-               action = 0;
-           }
-       } else if (angle < 0) {
-           if (angle < -65 * 0.01745) {
-               action = -10;
-           } else if (angle < -60 * 0.01745) {
-               action = -8;
-           } else if (angle < -50 * 0.01745) {
-               action = -7.5;
-           } else if (angle < -30 * 0.01745) {
-               action = -4;
-           } else if (angle < -20 * 0.01745) {
-               action = -2;
-           } else if (angle < -10 * 0.01745) {
-               action = -0.5;
-           } else if(angle <-5*0.01745){
-               action = -0.2;
-           } else if(angle <-2*0.01745){
-               action = -0.1;
-           } else {
-               action = 0;
-           }
-       } else {
-           action = 0.;
-       }
+        double pos_error = pole_target_pos[pole_index] - pos;
+        integral_pos[pole_index] += pos_error;
+        integral_angle[pole_index] += angle;
+        
+
+    
+
+        double action = Kp_angle * angle + Kd_angle * angleDot 
+        + Kp_pos * pos + Kd_pos * posDot
+        + Ki_angle * integral_angle[pole_index] + Ki_pos * integral_pos[pole_index];
+
+
+        
+
+
        return action;
    }
+}
 
     /**
      * This method sends the Double message on the object output stream.
@@ -222,7 +206,7 @@ class PoleServer_handler implements Runnable {
         try {
             out.writeObject(data);
             out.flush();
-            
+
             System.out.print("server> ");
             for(int i=0; i< data.length; i++){
                 System.out.print(data[i] + "  ");
